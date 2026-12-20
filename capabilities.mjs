@@ -12,11 +12,13 @@ export function advertisedVideo(record) {
       if (Array.isArray(value) && value.some(item => String(item).toLowerCase() === 'video')) enabled = true;
     }
   }
+  if (record?.model_info?.supports_video_input === false) return false;
+  if (record?.model_info?.supports_video_input === true) enabled = true;
   return enabled ? true : undefined;
 }
 
 function matches(record, id) {
-  return record?.id === id || record?.name === id || record?.model === id || record?.aliases?.includes(id);
+  return record?.id === id || record?.name === id || record?.model === id || record?.model_name === id || record?.aliases?.includes(id);
 }
 
 function declaredFormat(record) {
@@ -49,6 +51,13 @@ export async function discoverVideo(model, {fetchJson = async url => {
   if (selected.some(entry => advertisedVideo(entry) === false)) {
     return {supported: false, reason: 'The selected model endpoint explicitly disables video input.'};
   }
+  // LiteLLM keeps supports_video_input on /model/info, not on /models.
+  const info = await safeFetch(root + '/model/info');
+  const infoEntries = Array.isArray(info?.data) ? info.data : [];
+  const infoSelected = infoEntries.filter(entry => matches(entry, model.id));
+  if (infoSelected.some(entry => advertisedVideo(entry) === false)) {
+    return {supported: false, reason: 'The selected model endpoint explicitly disables video input.'};
+  }
   // llama.cpp's single-model props response also tells us its payload dialect.
   const props = await safeFetch(root.replace(/\/v1$/, '') + '/props');
   const propsMatches = props && (props.model_path === model.id || props.model_alias === model.id ||
@@ -58,10 +67,10 @@ export async function discoverVideo(model, {fetchJson = async url => {
       ? {supported: true, format: 'input_video', source: 'props'}
       : {supported: false, reason: 'The selected server has video input disabled.'};
   }
-  if (own === true || selected.some(entry => advertisedVideo(entry) === true)) {
+  if (own === true || selected.some(entry => advertisedVideo(entry) === true) || infoSelected.some(entry => advertisedVideo(entry) === true)) {
     return {supported: true, format: declaredFormat(model) || selected.map(declaredFormat).find(Boolean) || 'video_url', source: 'model'};
   }
-  return {supported: false, reason: 'The selected model does not advertise video input. Its model metadata must include video in input_modalities, modalities, capabilities, or input.'};
+  return {supported: false, reason: 'The selected model does not advertise video input. Its model metadata must include video in input_modalities, modalities, capabilities, input, or model_info.supports_video_input.'};
 }
 
 export function videoBlock(bytes, format) {

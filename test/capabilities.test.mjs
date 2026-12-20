@@ -9,6 +9,9 @@ test('input capability shapes; images and output modalities do not imply video',
  assert.equal(advertisedVideo({input:['text','image']}),undefined);
  assert.equal(advertisedVideo({output_modalities:['video']}),undefined);
  assert.equal(advertisedVideo({modalities:{video:false}}),false);
+ assert.equal(advertisedVideo({model_info:{supports_video_input:true}}),true);
+ assert.equal(advertisedVideo({model_info:{supports_video_input:false}}),false);
+ assert.equal(advertisedVideo({model_info:{supports_video_input:true},modalities:{video:false}}),false);
 });
 test('explicit denial wins over every positive source regardless of field order',()=>{
  const positives=[{modalities:['video']},{capabilities:{video:true}},{architecture:{input:['video']}},{meta:{inputModalities:['video']}}];
@@ -34,6 +37,14 @@ test('own, matching catalog and matching props denials override positive metadat
  assert.equal(catalog.supported,false);
  assert.equal((await discoverVideo({...model,input:['video']},{fetchJson:mock(positive,{...props,modalities:{video:false}})})).supported,false);
  assert.equal((await discoverVideo(model,{fetchJson:mock({data:[...positive.data,{id:'other',capabilities:{video:false}}]})})).supported,true);
+});
+test('LiteLLM model_info.supports_video_input enables video via /model/info',async()=>{
+ const fetchJson=async url=>url.endsWith('/model/info')?{data:[{model_name:'selected',model_info:{supports_video_input:true}}]}:url.endsWith('/models')?{data:[{id:'selected'}]}:undefined;
+ const result=await discoverVideo(model,{fetchJson});
+ assert.equal(result.supported,true);assert.equal(result.format,'video_url');
+ const deniedFetch=async url=>url.endsWith('/model/info')?{data:[{model_name:'selected',model_info:{supports_video_input:false}}]}:url.endsWith('/models')?{data:[{id:'selected',input:['video'] }]}:undefined;
+ const denied=await discoverVideo(model,{fetchJson:deniedFetch});
+ assert.equal(denied.supported,false);
 });
 test('selected model at arbitrary endpoint uses video_url',async()=>{
  const calls=[];const result=await discoverVideo(model,{fetchJson:async url=>{calls.push(url);return url.endsWith('/models')?{data:[{id:'selected',architecture:{input_modalities:['text','video']}}]}:undefined;}});

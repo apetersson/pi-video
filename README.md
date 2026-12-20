@@ -33,7 +33,7 @@ There is no default endpoint or separate video model. pi-video uses the current 
 }
 ```
 
-The corresponding `input`, `modalities`, `capabilities`, and `architecture.input_modalities` fields are also recognized. An explicit `video: false` in any recognized input-capability field disables video, even when another field advertises video support. Image support alone does not imply video support. Only metadata for the selected model is used; another model advertising video does not enable it for the current model.
+The corresponding `input`, `modalities`, `capabilities`, and `architecture.input_modalities` fields are also recognized. LiteLLM keeps `model_info.supports_video_input` on `/model/info`, so that endpoint is checked too, matched by `model_name`. An explicit `video: false` in any recognized input-capability field, or `supports_video_input: false`, disables video, even when another field advertises video support. Image support alone does not imply video support. Only metadata for the selected model is used; another model advertising video does not enable it for the current model.
 
 Current transport support is **OpenAI-compatible Chat Completions** (`openai-completions` in pi):
 
